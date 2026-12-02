@@ -14,7 +14,7 @@ SA_EMAIL="scion-hub-${HUB}@demo-project.iam.gserviceaccount.com"
 SA_MEMBER="serviceAccount:${SA_EMAIL}"
 TOMBSTONE_MEMBER="deleted:serviceAccount:${SA_EMAIL}?uid=123456789012345678901"
 # Every role deploy.sh may grant the hub SA (Phase 2), minting role included.
-HUB_ROLES=(roles/logging.logWriter roles/monitoring.metricWriter roles/cloudtrace.agent \
+HUB_ROLES=(roles/logging.logWriter roles/logging.viewer roles/monitoring.metricWriter roles/cloudtrace.agent \
   roles/artifactregistry.writer roles/aiplatform.user roles/iam.serviceAccountAdmin)
 
 # sa_bindings_config_json HUB [HUB_SA_MINTING] — a minimal, valid
@@ -112,15 +112,15 @@ bindings_of() {
 test_delete_sa_bindings_after_create_removes_each_role_before_sa_delete() {
   fresh_gcloud_state
   run_sa_bindings_create "$(sa_bindings_config_json "$HUB")"
-  assert_eq "6" "$(count_lines "$(bindings_of "$SA_MEMBER")")" \
-    "precondition: the create must have bound six roles to the hub SA"
+  assert_eq "7" "$(count_lines "$(bindings_of "$SA_MEMBER")")" \
+    "precondition: the create must have bound seven roles to the hub SA"
   run_sa_bindings_delete "$(sa_bindings_config_json "$HUB")"
   assert_eq "0" "$DEPLOY_RC" "teardown after a create must exit 0"
 
   local log removes sa_delete_line role line
   log="$(gcloud_log)"
   removes="$(remove_calls)"
-  assert_eq "6" "$(count_lines "$removes")" \
+  assert_eq "7" "$(count_lines "$removes")" \
     "teardown must make one remove-iam-policy-binding call per granted role"
   sa_delete_line="$(line_number "iam service-accounts delete ${SA_EMAIL} " "$log")"
   assert_true "$([[ -n "$sa_delete_line" ]] && echo true)" "teardown must delete the hub SA"
@@ -137,7 +137,7 @@ test_delete_sa_bindings_after_create_removes_each_role_before_sa_delete() {
   assert_eq "1" "$(bindings_of "user:stub-deployer@example.com" | grep -c 'roles/iap.tunnelResourceAccessor' || true)" \
     "the deployer's IAP tunnel binding must be kept"
   assert_eq "0" "$(printf '%s\n' "$log" | grep -c 'set-iam-policy' || true)" "teardown must never call set-iam-policy"
-  assert_contains "$DEPLOY_LOG" "Removed project bindings:   6 for ${SA_EMAIL}" \
+  assert_contains "$DEPLOY_LOG" "Removed project bindings:   7 for ${SA_EMAIL}" \
     "the summary must report the removed bindings"
 }
 
@@ -156,7 +156,7 @@ test_delete_sa_bindings_touch_no_other_member_or_role() {
   seed_project_iam_binding roles/viewer "$SA_MEMBER"
   run_sa_bindings_delete "$(sa_bindings_config_json "$HUB")"
   assert_eq "0" "$DEPLOY_RC" "teardown must exit 0"
-  assert_eq "6" "$(count_lines "$(remove_calls)")" "only the six hub SA bindings may be removed"
+  assert_eq "7" "$(count_lines "$(remove_calls)")" "only the seven hub SA bindings may be removed"
   assert_not_contains "$(remove_calls)" "roles/viewer" "a role deploy.sh never grants must not be removed"
   assert_not_contains "$(remove_calls)" "other@demo-project" "another SA's binding must not be removed"
   assert_not_contains "$(remove_calls)" "someone@example.com" "a user's binding must not be removed"
@@ -189,7 +189,7 @@ test_delete_sa_bindings_idempotent_when_already_gone() {
 test_delete_sa_bindings_removes_tombstones_when_sa_already_gone() {
   fresh_gcloud_state
   local role
-  for role in roles/logging.logWriter roles/monitoring.metricWriter roles/cloudtrace.agent \
+  for role in roles/logging.logWriter roles/logging.viewer roles/monitoring.metricWriter roles/cloudtrace.agent \
       roles/artifactregistry.writer roles/aiplatform.user; do
     seed_project_iam_binding "$role" "$TOMBSTONE_MEMBER"
   done
@@ -201,8 +201,8 @@ test_delete_sa_bindings_removes_tombstones_when_sa_already_gone() {
     "precondition: the SA was already gone"
   local removes
   removes="$(remove_calls)"
-  assert_eq "5" "$(count_lines "$removes")" "one removal per tombstoned role deploy.sh grants"
-  for role in roles/logging.logWriter roles/monitoring.metricWriter roles/cloudtrace.agent \
+  assert_eq "6" "$(count_lines "$removes")" "one removal per tombstoned role deploy.sh grants"
+  for role in roles/logging.logWriter roles/logging.viewer roles/monitoring.metricWriter roles/cloudtrace.agent \
       roles/artifactregistry.writer roles/aiplatform.user; do
     assert_eq "1" "$(printf '%s\n' "$removes" | grep -cF -- "--member=${TOMBSTONE_MEMBER} --role=${role} --condition=None" || true)" \
       "the ${role} tombstone must be removed exactly once, with --condition=None"
@@ -235,7 +235,7 @@ test_delete_sa_bindings_policy_read_failure_falls_back_to_per_role_removal() {
   assert_eq "0" "$DEPLOY_RC" "an unreadable policy must not fail the teardown"
   assert_contains "$DEPLOY_LOG" "Could not read the IAM policy of project demo-project" \
     "teardown must warn that the policy could not be read"
-  assert_eq "6" "$(count_lines "$(remove_calls)")" "the fallback must try each granted role once"
+  assert_eq "7" "$(count_lines "$(remove_calls)")" "the fallback must try each granted role once"
   assert_contains "$DEPLOY_LOG" "Removed: roles/logging.logWriter from ${SA_MEMBER}" "a bound role must be removed"
   assert_contains "$DEPLOY_LOG" "Not bound: roles/cloudtrace.agent for ${SA_MEMBER}" \
     "an absent binding must be reported, not treated as an error"
@@ -259,7 +259,7 @@ test_delete_sa_bindings_removal_failure_warns_and_continues() {
   assert_contains "$DEPLOY_LOG" "Deleted: ${SA_EMAIL}" "the SA delete must still run"
   assert_contains "$DEPLOY_LOG" "Kept project bindings:      1 for ${SA_EMAIL}" \
     "the summary must report the binding that was kept"
-  assert_contains "$DEPLOY_LOG" "Removed project bindings:   5 for ${SA_EMAIL}" \
+  assert_contains "$DEPLOY_LOG" "Removed project bindings:   6 for ${SA_EMAIL}" \
     "the summary must report the bindings that were removed"
 }
 

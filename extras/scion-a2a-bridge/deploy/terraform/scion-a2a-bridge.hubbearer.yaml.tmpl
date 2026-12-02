@@ -1,0 +1,72 @@
+# scion-a2a-bridge production configuration (hubBearer OIDC pass-through)
+#
+# Rendered by Terraform and mounted read-only at /etc/scion-a2a-bridge/config.yaml.
+# In Cloud Run standalone mode (A2A_STANDALONE=true, MUX_PORTS=true), Cloud Run
+# supplies PORT=8080 and multiplexes A2A JSON-RPC/SSE and gRPC BrokerService
+# over h2c on port 8080; listen_address (:8443) and plugin.listen_address
+# (localhost:9090) remain the non-muxed defaults.
+
+bridge:
+  listen_address: ":8443"
+  external_url: "${external_url}"
+  provider:
+    organization: "${provider_organization}"
+    url: "${provider_url}"
+
+hub:
+  endpoint: "${hub_endpoint}"
+  user: "${hub_admin_user}"
+  signing_key_secret: "${signing_key_secret_resource}"
+
+plugin:
+  listen_address: "localhost:9090"
+
+auth:
+  # Google OIDC credential pass-through (recommended for Gemini Enterprise A2A).
+  # Callers present "Authorization: Bearer <google-oidc-token>". The bridge
+  # introspects the token via Hub /api/v1/auth/me and forwards it verbatim to
+  # the Hub on every downstream call (zero token exchange, no refresh tokens).
+  #
+  # Required matching Scion Hub configuration (server.federation.trusted_issuers):
+  #   server:
+  #     federation:
+  #       trusted_issuers:
+  #         - issuer_url: "https://accounts.google.com"
+  #           issuer_type: "user"
+  #           expected_audience: "${expected_audience}"
+  scheme: "hubBearer"
+  uat_cache_ttl: "${uat_cache_ttl}"
+
+projects:
+%{ for p in exposed_projects ~}
+  - slug: "${p.slug}"
+    default_template: "${p.default_template}"
+    auto_provision: ${p.auto_provision}
+%{ if length(p.exposed_agents) > 0 ~}
+    exposed_agents:
+%{ for a in p.exposed_agents ~}
+      - "${a}"
+%{ endfor ~}
+%{ else ~}
+    exposed_agents: []
+%{ endif ~}
+%{ endfor ~}
+
+timeouts:
+  send_message: 120s
+  sse_keepalive: 30s
+  push_retry_max: 3
+
+reply_poll:
+  enabled: true
+  concurrency: 64
+
+rate_limit:
+  enabled: true
+  requests_per_sec: 10
+  burst: 20
+  trust_proxy: true
+
+logging:
+  level: "info"
+  format: "json"

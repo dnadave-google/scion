@@ -556,7 +556,7 @@ proxy_sa_name() {
 # minting role. Both paths read these lists, so they cannot drift apart.
 # The proxy SA and the deployer get no project roles here that teardown
 # owns (see Phase 2 and the IAP tunnel note in the teardown flow).
-HUB_SA_BASE_ROLES=(roles/logging.logWriter roles/monitoring.metricWriter roles/cloudtrace.agent roles/artifactregistry.writer roles/aiplatform.user)
+HUB_SA_BASE_ROLES=(roles/logging.logWriter roles/logging.viewer roles/monitoring.metricWriter roles/cloudtrace.agent roles/artifactregistry.writer roles/aiplatform.user)
 HUB_SA_MINTING_ROLE="roles/iam.serviceAccountAdmin"
 
 # _project_binding_absent TEXT -- true when TEXT (gcloud's stderr from
@@ -2385,9 +2385,9 @@ for ROLE in "${HUB_SA_ROLES[@]}"; do
   fi
 done
 if [[ "$HUB_SA_MINTING" == "true" ]]; then
-  echo "  Roles bound: logging.logWriter, monitoring.metricWriter, cloudtrace.agent, artifactregistry.writer, aiplatform.user, iam.serviceAccountAdmin"
+  echo "  Roles bound: logging.logWriter, logging.viewer, monitoring.metricWriter, cloudtrace.agent, artifactregistry.writer, aiplatform.user, iam.serviceAccountAdmin"
 else
-  echo "  Roles bound: logging.logWriter, monitoring.metricWriter, cloudtrace.agent, artifactregistry.writer, aiplatform.user"
+  echo "  Roles bound: logging.logWriter, logging.viewer, monitoring.metricWriter, cloudtrace.agent, artifactregistry.writer, aiplatform.user"
   echo "  Skipped iam.serviceAccountAdmin (hub_sa_minting is false): the hub cannot mint service accounts."
   echo "  A binding granted by an earlier deploy is not removed; remove it with:"
   echo "    gcloud projects remove-iam-policy-binding ${PROJECT_ID} --member=serviceAccount:${SA_EMAIL} --role=roles/iam.serviceAccountAdmin --condition=None"

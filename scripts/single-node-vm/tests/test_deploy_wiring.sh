@@ -2646,8 +2646,8 @@ test_deploy_create_tier_off_project_bindings_pass_condition_none() {
   run_deploy_create_to_proxy_settings_yaml \
     "$(base_config_json "$HUB" "" "registry" "us-docker.pkg.dev/demo-project/scion")"
   assert_eq "true" "$DEPLOY_REACHED_SETTINGS_YAML" "a tier-off create must reach the Phase-5 proxy-mode settings.yaml write"
-  # 6 service account roles, the deployer's tunnel role, the IAP fallback.
-  _assert_project_bindings_carry_condition_none 8 "tier off"
+  # 7 service account roles, the deployer's tunnel role, the IAP fallback.
+  _assert_project_bindings_carry_condition_none 9 "tier off"
   assert_eq "1" "$(gcloud_log | grep '^projects add-iam-policy-binding ' | grep -c -- '--role=roles/iap.httpsResourceAccessor' || true)" \
     "the project-level IAP fallback must run once"
   assert_not_contains "$DEPLOY_LOG" "Updated IAM policy for project" \
@@ -2662,9 +2662,9 @@ test_deploy_create_tier_on_project_bindings_pass_condition_none() {
   run_deploy_create_to_proxy_settings_yaml \
     "$(base_config_json "$HUB" "$(hybrid_config_fragment)" "registry" "us-docker.pkg.dev/demo-project/scion")"
   assert_eq "true" "$DEPLOY_REACHED_SETTINGS_YAML" "a tier-on create must reach the Phase-5 proxy-mode settings.yaml write"
-  # 6 service account roles and the deployer's tunnel role; the
+  # 7 service account roles and the deployer's tunnel role; the
   # service-level IAP binding succeeds, so there is no fallback.
-  _assert_project_bindings_carry_condition_none 7 "tier on"
+  _assert_project_bindings_carry_condition_none 8 "tier on"
   assert_not_contains "$DEPLOY_LOG" "Updated IAM policy for project" \
     "gcloud's stderr must not be printed when a binding succeeds"
 }
